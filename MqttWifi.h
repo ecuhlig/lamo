@@ -37,7 +37,7 @@ char mqttTopicRoot[64];
 /* -------- WiFi Daten --------*/
 #define WIFI_CONNECT_TIMEOUT_s 10           // max. wartezeit pro verbindungsversuch 
 #define WIFI_CONNECT_RETRIES 2              // verbindungsversuche pro aufwachen 
-#define WIFI_PORTAL_TIMEOUT_s 50            // so lange bleibt das konfigurationsportal offen 
+#define WIFI_PORTAL_TIMEOUT_s 120            // so lange bleibt das konfigurationsportal offen 
 
 extern WiFiClient espClient;
 extern PubSubClient MQTTclient;
