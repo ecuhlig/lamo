@@ -70,9 +70,7 @@ void MqttCallback(char* topic, byte* payload, unsigned int length)
 Method to print the reason by which ESP32
 has been awaken from sleep
 */
-const char* print_wakeup_reason(){
-  esp_sleep_wakeup_cause_t wakeup_reason;
-  wakeup_reason = esp_sleep_get_wakeup_cause();
+const char* print_wakeup_reason(esp_sleep_wakeup_cause_t wakeup_reason){
   switch(wakeup_reason)
   {
     case ESP_SLEEP_WAKEUP_EXT0 : Serial.println("Wakeup caused by external signal using RTC_IO"); break;
@@ -105,18 +103,10 @@ const char* wakeupReasonToString(esp_sleep_wakeup_cause_t reason)
     }
 }
 
-void setup(){
-  Serial.begin(115200);
-  // delay(50); //Take some time to open up the Serial Monitor
-  WifiConnected = false; 
-
-  Serial.println("\n****************************** START UP ******************************");
-  //Increment boot number and print it every reboot
-  ++bootCount;
-  Serial.println("Boot number: " + String(bootCount));
-  
-  esp_sleep_wakeup_cause_t wakeupCause = esp_sleep_get_wakeup_cause();
-  print_wakeup_reason(); 
+// verbindet wifi und mqtt. wird nach jedem aufwachen aufgerufen: beim deep sleep aus setup(), beim light sleep aus loop() 
+void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause)
+{
+  print_wakeup_reason(wakeupCause); 
 
   // timer = wiederholung einer nicht verschickten meldung, dann den urspruenglichen grund melden 
   if (wakeupCause != ESP_SLEEP_WAKEUP_TIMER)
@@ -125,9 +115,6 @@ void setup(){
     PendingWakeUpCause = wakeupCause; 
   }
   wakeUpReasonStr = wakeupReasonToString(PendingWakeUpCause);
-
-  setenv("TZ", timeZone, 1);
-  tzset();
 
   if (setUpWifiData(wakeupCause))
   {
@@ -140,6 +127,22 @@ void setup(){
   {
     Serial.println("WiFi not connected");
   }
+}
+
+void setup(){
+  Serial.begin(115200);
+  // delay(50); //Take some time to open up the Serial Monitor
+  WifiConnected = false; 
+
+  Serial.println("\n****************************** START UP ******************************");
+  //Increment boot number and print it every reboot
+  ++bootCount;
+  Serial.println("Boot number: " + String(bootCount));
+  
+  setenv("TZ", timeZone, 1);
+  tzset();
+
+  connectNetwork(esp_sleep_get_wakeup_cause());
 
   yield();
 
@@ -166,7 +169,10 @@ void setup(){
 
 void loop(){
     bool sent = SendStatusData();
-    handleSleepMode(sent);
+
+    // ab hier geht es nur beim light sleep weiter, nach einem deep sleep startet das board neu in setup() 
+    esp_sleep_wakeup_cause_t wakeupCause = handleSleepMode(sent);
+    connectNetwork(wakeupCause);
 }
 
 
@@ -245,7 +251,8 @@ void getNtpTime(myNTPStruct* ntpDataRecord)
 
 
 // sent = false: das board wacht nach TIME_TO_SLEEP von selbst auf und versucht es noch einmal 
-void handleSleepMode(bool sent)
+// liefert beim light sleep den grund des aufwachens, beim deep sleep kehrt die funktion nicht zurueck 
+esp_sleep_wakeup_cause_t handleSleepMode(bool sent)
 {
 
   Serial.println("**********************************************************************");
@@ -261,40 +268,47 @@ void handleSleepMode(bool sent)
     }
     MQTTclient.disconnect();          
   }
+  timeClient.end();        // udp socket schliessen, wird bei der naechsten abfrage neu geoeffnet 
   WiFi.disconnect(true);   // 
   WiFi.mode(WIFI_OFF);     // 
-  Serial.flush();
+  WifiConnected = false; 
 
   
+  if (sent)
+  {
+    SendRetryCount = 0; 
+  }
+  else if (SendRetryCount < MAX_SEND_RETRIES)
+  {
+    SendRetryCount++; 
+    Serial.printf("Status not sent, retry %d of %d in %d s\n", SendRetryCount, MAX_SEND_RETRIES, TIME_TO_SLEEP);
+    esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP * uS_TO_S_FACTOR);
+  }
+  else
+  {
+    Serial.println("Status not sent, giving up until the next wakeup");
+    SendRetryCount = 0; 
+  }
+  Serial.flush();
+
   // for deep sleep 
   // First we configure the wake up source
   // We set our ESP32 to wake up every 5 seconds
 
   if (USE_DEEP_SLEEP == NO)
   {
-    esp_light_sleep_start();
+    // wird abgelehnt, wenn der pin schon HIGH ist. das zaehlt wie beim deep sleep als aufwachen durch den pin 
+    esp_err_t result = esp_light_sleep_start();
+
+    // der timer bliebe sonst fuer alle weiteren schlafphasen aktiv. SendRetryCount > 0: er wurde oben gestellt 
+    if (SendRetryCount > 0) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+
+    return (result == ESP_OK) ? esp_sleep_get_wakeup_cause() : ESP_SLEEP_WAKEUP_GPIO;
   }
   else
   {
     esp_sleep_enable_ext1_wakeup(BUTTON_PIN_BITMASK,ESP_EXT1_WAKEUP_ANY_HIGH); // wake up if any of the selected pins is high 
-
-    if (sent)
-    {
-      SendRetryCount = 0; 
-    }
-    else if (SendRetryCount < MAX_SEND_RETRIES)
-    {
-      SendRetryCount++; 
-      Serial.printf("Status not sent, retry %d of %d in %d s\n", SendRetryCount, MAX_SEND_RETRIES, TIME_TO_SLEEP);
-      esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP * uS_TO_S_FACTOR);
-    }
-    else
-    {
-      Serial.println("Status not sent, giving up until the next wakeup");
-      SendRetryCount = 0; 
-    }
-    Serial.flush();
     esp_deep_sleep_start();
   }
-  
+  return ESP_SLEEP_WAKEUP_UNDEFINED;   // wird nie erreicht 
 }

@@ -63,25 +63,35 @@ bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause)
     prefs.getString("m_top",  mqttTopicRoot, sizeof(mqttTopicRoot));
     prefs.end();
 
-    WiFiManagerParameter p_device("device", "Device name", deviceName, sizeof(deviceName) - 1);
-    WiFiManagerParameter p_mqtt_host("m_host", "MQTT Broker", mqttHost, sizeof(mqttHost) - 1);
-    WiFiManagerParameter p_mqtt_port("m_port", "MQTT Port", mqttPort, sizeof(mqttPort) - 1);
-    WiFiManagerParameter p_mqtt_user("m_user", "MQTT User", mqttUser, sizeof(mqttUser) - 1);
-    WiFiManagerParameter p_mqtt_pass("m_pass", "MQTT Password", mqttPass, sizeof(mqttPass) - 1);
-    WiFiManagerParameter p_mqtt_id  ("m_id",   "MQTT Client ID", mqttClient, sizeof(mqttClient) - 1);
-    WiFiManagerParameter p_mqtt_top ("m_top",  "MQTT Topic root", mqttTopicRoot, sizeof(mqttTopicRoot) - 1);
+    // static: wm merkt sich nur die adressen, und nach einem light sleep wird diese funktion erneut aufgerufen 
+    static WiFiManagerParameter p_device("device", "Device name", deviceName, sizeof(deviceName) - 1);
+    static WiFiManagerParameter p_mqtt_host("m_host", "MQTT Broker", mqttHost, sizeof(mqttHost) - 1);
+    static WiFiManagerParameter p_mqtt_port("m_port", "MQTT Port", mqttPort, sizeof(mqttPort) - 1);
+    static WiFiManagerParameter p_mqtt_user("m_user", "MQTT User", mqttUser, sizeof(mqttUser) - 1);
+    static WiFiManagerParameter p_mqtt_pass("m_pass", "MQTT Password", mqttPass, sizeof(mqttPass) - 1);
+    static WiFiManagerParameter p_mqtt_id  ("m_id",   "MQTT Client ID", mqttClient, sizeof(mqttClient) - 1);
+    static WiFiManagerParameter p_mqtt_top ("m_top",  "MQTT Topic root", mqttTopicRoot, sizeof(mqttTopicRoot) - 1);
 
-    wm.addParameter(&p_device);
-    wm.addParameter(&p_mqtt_host);
-    wm.addParameter(&p_mqtt_port);
-    wm.addParameter(&p_mqtt_user);
-    wm.addParameter(&p_mqtt_pass);
-    wm.addParameter(&p_mqtt_id);
-    wm.addParameter(&p_mqtt_top);
+    static bool parametersAdded = false; 
+    if (!parametersAdded)
+    {
+        wm.addParameter(&p_device);
+        wm.addParameter(&p_mqtt_host);
+        wm.addParameter(&p_mqtt_port);
+        wm.addParameter(&p_mqtt_user);
+        wm.addParameter(&p_mqtt_pass);
+        wm.addParameter(&p_mqtt_id);
+        wm.addParameter(&p_mqtt_top);
+        parametersAdded = true; 
+    }
 
     wm.setConnectTimeout(WIFI_CONNECT_TIMEOUT_s);
     wm.setConnectRetries(WIFI_CONNECT_RETRIES);
     wm.setConfigPortalTimeout(WIFI_PORTAL_TIMEOUT_s);
+
+    // WiFiManager schaltet das nach dem speichern im portal ab. ohne persistent wird beim naechsten einschalten
+    // des wifi (light sleep) das gespeicherte netz nicht gefunden 
+    WiFi.persistent(true);
 
     // erst nur mit den gespeicherten zugangsdaten verbinden, ohne portal 
     wm.setEnableConfigPortal(false);
