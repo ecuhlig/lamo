@@ -1,3 +1,19 @@
+// *************************************************************************************************************
+// 
+// wlan taster
+// 
+// das board schlaeft, bis der taster GPIO 0 auf HIGH zieht. dann verbindet es sich mit wifi und mqtt, verschickt 
+// eine meldung ("taste gedrueckt") und schlaeft wieder ein. klappt das verschicken nicht, wacht es per timer auf und
+// versucht es noch einmal (MAX_SEND_RETRIES mal im abstand von TIME_TO_SLEEP).
+// 
+// ablauf:  setup() -> connectNetwork() -> loop(): SendStatusData() -> handleSleepMode()
+// deep sleep:   das board startet beim aufwachen neu in setup()
+// light sleep:  das programm laeuft in loop() weiter und verbindet sich dort neu
+// 
+// ausfuehrliche beschreibung: README.md
+// 
+// *************************************************************************************************************
+
 #include "Arduino.h"
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -11,16 +27,19 @@
 #include "xiao.h"
 #include <Preferences.h>
 
-char* SW_VERSION = "2026-05-05_V01";
+char* SW_VERSION = "2027-01-01_V01";
 #define uS_TO_S_FACTOR 1000000ULL  /* Conversion factor for micro seconds to seconds */
-#define TIME_TO_SLEEP  60          /* Time ESP32 will go to sleep (in seconds) */
+#define TIME_TO_SLEEP  60          /* pause bis zur wiederholung einer nicht verschickten meldung (in sekunden) */
 #define BUTTON_PIN_BITMASK (1ULL << WAKEUP_PIN) // WAKEUP_PIN bitmask for ext1, GPIO 0
 #define MAX_SEND_RETRIES 5         /* so oft wird eine nicht verschickte meldung nach TIME_TO_SLEEP wiederholt */
-RTC_DATA_ATTR int bootCount = 0;
+
+// RTC_DATA_ATTR: diese variablen behalten ihren wert im deep sleep, nach reset / power on sind sie wieder 0 
+RTC_DATA_ATTR int bootCount = 0;          // anzahl der starts, im deep sleep also jedes aufwachen 
 RTC_DATA_ATTR int SendRetryCount = 0;     // > 0: die letzte meldung konnte noch nicht verschickt werden 
 RTC_DATA_ATTR esp_sleep_wakeup_cause_t PendingWakeUpCause = ESP_SLEEP_WAKEUP_UNDEFINED;  // urspruenglicher grund dieser meldung 
-const char* wakeUpReasonStr;
+const char* wakeUpReasonStr;              // wird als "WakeUp" verschickt 
 
+// YES = deep sleep (geringster verbrauch), NO = light sleep 
 #define USE_DEEP_SLEEP YES 
 // for light sleep 
 #include "esp_sleep.h"
@@ -46,6 +65,7 @@ typedef struct {
 myNTPStruct myNTPDataRecord; 
 
 // **************************** MQTT Callbacks ***************************
+// empfangene nachrichten. zur zeit ohne funktion, da kein topic abonniert wird 
 void MqttCallback(char* topic, byte* payload, unsigned int length)
 { 
   if ( length > MQTT_MSG_LIMIT ) {
@@ -84,6 +104,7 @@ const char* print_wakeup_reason(esp_sleep_wakeup_cause_t wakeup_reason){
   return wakeupReasonToString(wakeup_reason);
 }
 
+// text fuer das feld "WakeUp": EXT1 = taster (deep sleep), GPIO = taster (light sleep), UNDEFINED = reset / power on 
 const char* wakeupReasonToString(esp_sleep_wakeup_cause_t reason)
 {
     switch (reason) {
@@ -129,6 +150,7 @@ void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause)
   }
 }
 
+// laeuft nach reset / power on und nach jedem aufwachen aus dem deep sleep 
 void setup(){
   Serial.begin(115200);
   // delay(50); //Take some time to open up the Serial Monitor
@@ -146,6 +168,7 @@ void setup(){
 
   yield();
 
+  // nur light sleep: taster als aufwachquelle. beim deep sleep geschieht das in handleSleepMode() 
   if (USE_DEEP_SLEEP == NO)
   {
     gpio_config_t io_conf = {
@@ -167,6 +190,7 @@ void setup(){
   }
 }
 
+// ein durchlauf = eine meldung 
 void loop(){
     bool sent = SendStatusData();
 
@@ -178,7 +202,8 @@ void loop(){
 
 
 
-// liefert true, wenn die meldung an den broker uebergeben wurde 
+// verschickt die meldung als json auf <topic root>/telemetry, die felder sind in README.md beschrieben 
+// liefert true, wenn die meldung an den broker uebergeben wurde. qos 0: der broker bestaetigt den empfang nicht 
 bool SendStatusData()
 {
     if (!MQTTclient.connected())
@@ -201,7 +226,8 @@ bool SendStatusData()
     doc["WakeUp"] = wakeUpReasonStr; 
     serializeJson(doc, StatusJsonString);
     Serial.printf("StatusData: %s\n", StatusJsonString.c_str()); 
-    bool sent = MQTTclient.publish(TelemetryTopic.c_str(), StatusJsonString.c_str(), true);
+    // nicht retained: sonst bekommt das backend nach jedem reconnect den letzten tastendruck noch einmal 
+    bool sent = MQTTclient.publish(TelemetryTopic.c_str(), StatusJsonString.c_str(), false);
     if (!sent) Serial.println("MQTT publish failed");
     MQTTclient.loop();
     yield();
@@ -250,6 +276,7 @@ void getNtpTime(myNTPStruct* ntpDataRecord)
 }
 
 
+// trennt mqtt und wifi und legt das board schlafen 
 // sent = false: das board wacht nach TIME_TO_SLEEP von selbst auf und versucht es noch einmal 
 // liefert beim light sleep den grund des aufwachens, beim deep sleep kehrt die funktion nicht zurueck 
 esp_sleep_wakeup_cause_t handleSleepMode(bool sent)
@@ -291,9 +318,7 @@ esp_sleep_wakeup_cause_t handleSleepMode(bool sent)
   }
   Serial.flush();
 
-  // for deep sleep 
-  // First we configure the wake up source
-  // We set our ESP32 to wake up every 5 seconds
+  // aufwachquellen: immer der taster, zusaetzlich der timer, falls er oben fuer eine wiederholung gestellt wurde 
 
   if (USE_DEEP_SLEEP == NO)
   {

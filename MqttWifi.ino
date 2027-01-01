@@ -9,6 +9,14 @@
 #include <limits.h>
 #include "credentials.h"
 
+// *************************************************************************************************************
+// 
+// konfiguration, wifi und mqtt verbindung
+// 
+// die zugangsdaten werden im konfigurationsportal (WiFiManager) eingegeben und im flash gespeichert, nicht im source code
+// 
+// *************************************************************************************************************
+
 /*
 die ip bekommt man im Mosquitto heraus ueber 
 
@@ -120,6 +128,7 @@ bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause)
     updateSetting("m_top",  mqttTopicRoot, sizeof(mqttTopicRoot), p_mqtt_top.getValue());
     prefs.end();
 
+    // der "Device name" ist die mqtt client id. das portalfeld "MQTT Client ID" wird zur zeit nicht benutzt 
     ClientId = (String) deviceName;
 
     /* ---------- Debug ---------- */
@@ -137,6 +146,7 @@ bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause)
     return WifiConnected;
 }
 
+// erzeugt aus der mac adresse einen eindeutigen namen, z.b. E123456. er ist der vorschlag fuer "Device name" im portal 
 void CreateClientName(char *buffer, size_t size)
 {
   char idStr[8];  // E + 6 Zeichen + Nullterminator
@@ -155,6 +165,7 @@ void CreateClientName(char *buffer, size_t size)
   return;
 }
 
+// stellt server, callback und timeouts ein, verbindet aber noch nicht. ein ungueltiger port wird durch 1883 ersetzt 
 void initMQTT(void)
 {
   int portvalue; 
@@ -214,6 +225,7 @@ bool reconnectMQTTClient(void)
   return false; 
 }
 
+// wandelt einen text in eine zahl um, liefert false bei ungueltigem text 
 bool parseInt(const char *s, int *out) {
     char *end;
     errno = 0;
@@ -229,6 +241,7 @@ bool parseInt(const char *s, int *out) {
 }
 
 
+// setzt das topic aus dem "MQTT Topic root" des portals zusammen 
 void CreateTopicName(void)
 {
   if (WifiConnected)
