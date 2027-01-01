@@ -61,7 +61,8 @@ String ConfigTopic;
 
 void CreateTopicName(void); 
 void CreateClientName(char *buffer, size_t size); 
-bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause);
+void closePortalIfWifiUnchanged(void);
+bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause, bool forcePortal);
 bool reconnectMQTTClient(void);
 void initMQTT(void);
 #endif

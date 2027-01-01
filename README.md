@@ -79,7 +79,7 @@ Install the **esp32** board package by Espressif in the Arduino IDE and select t
 3. Connect to it and open <http://192.168.4.1> if the page does not appear by itself.
 4. Enter the WiFi and MQTT data and save.
 
-The portal closes after 50 s. Press reset to open it again.
+The portal closes after 50 s without activity. Press reset to open it again.
 
 | Portal field | Meaning |
 |---|---|
@@ -91,12 +91,15 @@ The portal closes after 50 s. Press reset to open it again.
 
 ### Changing the settings later
 
-The portal opens only if the saved WiFi **cannot be reached**, and then only:
+To open the portal at any time:
 
-- after a power-on or reset, or
-- after a button press if no WiFi has been saved yet.
+1. Press and hold the button.
+2. Press reset briefly and keep holding the button for about 2 more seconds.
+3. Release the button. The access point `Wifi-Switch-Setup` appears.
 
-To change the MQTT settings while the WiFi works, make it unreachable for the board (for example by switching the router off) and press reset. Alternatively, erase the flash completely and set the board up again.
+To change only MQTT settings, leave the WiFi name and password empty: the portal saves, closes and the board connects to the saved WiFi. Without any input the portal closes after 50 s and the old settings stay.
+
+The portal also opens by itself if the saved WiFi cannot be reached, but only after a power-on or reset, or after a button press if no WiFi has been saved yet.
 
 ## Configuration
 
@@ -108,6 +111,7 @@ To change the MQTT settings while the WiFi works, make it unreachable for the bo
 | `ntpServer` | `xiao.ino` | local server | time server |
 | `timeZone` | `xiao.ino` | Germany | time zone with daylight saving rule |
 | `WAKEUP_PIN` | `xiao.h` | GPIO 0 | button pin; light sleep uses a fixed GPIO 0 in `setup()`, change both |
+| `PORTAL_BUTTON_HOLD_ms` | `xiao.h` | 1000 | how long the button must stay pressed after a reset to open the portal |
 | `WIFI_CONNECT_TIMEOUT_s` | `MqttWifi.h` | 10 | longest wait per WiFi attempt |
 | `WIFI_CONNECT_RETRIES` | `MqttWifi.h` | 2 | WiFi attempts per wakeup |
 | `WIFI_PORTAL_TIMEOUT_s` | `MqttWifi.h` | 50 | how long the setup portal stays open |
@@ -121,7 +125,7 @@ To change the MQTT settings while the WiFi works, make it unreachable for the bo
 Topic: `<topic root>/telemetry`, QoS 0, **not retained**.
 
 ```json
-{"cli":"E123456","timestamp":"2026-12-31 14:30:00.0","vers":"2027-01-01_V01","Uptime":2950,"MqttRecon":1,"Rssi":-66,"bootCount":12,"WakeUp":"EXT1"}
+{"cli":"E123456","timestamp":"2026-12-31 14:30:00.0","vers":"2027-01-01_V02","Uptime":2950,"MqttRecon":1,"Rssi":-66,"bootCount":12,"WakeUp":"EXT1"}
 ```
 
 | Field | Meaning |
@@ -158,8 +162,9 @@ mosquitto_pub -h <broker> -u <user> -P <password> -t "<topic root>/telemetry" -r
 ```text
 power-on / reset / wakeup from deep sleep
   setup()
+    buttonHeld()              after power-on or reset only: open the portal?
     connectNetwork()          remember the wakeup reason
-      setUpWifiData()         load settings, connect WiFi, open portal if needed
+      setUpWifiData()         load settings, connect WiFi, open portal if needed or requested
       initMQTT()
       reconnectMQTTClient()
   loop()
@@ -190,6 +195,7 @@ WiFi access data is stored by the ESP32 WiFi driver, all other settings in the f
 | Serial output or symptom | Cause |
 |---|---|
 | `WiFi not connected, starting config portal` | Saved WiFi not reachable or none saved; the portal is open for 50 s |
+| `Button held during reset, starting config portal` | Portal opened on request |
 | `MQTT connection failed, rc=...` | Broker unreachable or login refused. `rc=-2`: no network connection, `rc=-4`: no reply, `rc=5`: not authorised |
 | `No NTP time available, using empty timestamp` | Time server did not answer |
 | `Status not sent, retry 1 of 5 in 60 s` | Message waiting, next attempt by timer |

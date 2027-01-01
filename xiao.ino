@@ -27,7 +27,7 @@
 #include "xiao.h"
 #include <Preferences.h>
 
-char* SW_VERSION = "2027-01-01_V01";
+char* SW_VERSION = "2027-01-01_V02";
 #define uS_TO_S_FACTOR 1000000ULL  /* Conversion factor for micro seconds to seconds */
 #define TIME_TO_SLEEP  60          /* pause bis zur wiederholung einer nicht verschickten meldung (in sekunden) */
 #define BUTTON_PIN_BITMASK (1ULL << WAKEUP_PIN) // WAKEUP_PIN bitmask for ext1, GPIO 0
@@ -125,7 +125,8 @@ const char* wakeupReasonToString(esp_sleep_wakeup_cause_t reason)
 }
 
 // verbindet wifi und mqtt. wird nach jedem aufwachen aufgerufen: beim deep sleep aus setup(), beim light sleep aus loop() 
-void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause)
+// forcePortal = true: das konfigurationsportal wird in jedem fall geoeffnet 
+void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause, bool forcePortal)
 {
   print_wakeup_reason(wakeupCause); 
 
@@ -137,7 +138,7 @@ void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause)
   }
   wakeUpReasonStr = wakeupReasonToString(PendingWakeUpCause);
 
-  if (setUpWifiData(wakeupCause))
+  if (setUpWifiData(wakeupCause, forcePortal))
   {
     Serial.printf("Composed ClientName : %s\n" , ClientId.c_str());
     CreateTopicName();
@@ -148,6 +149,21 @@ void connectNetwork(esp_sleep_wakeup_cause_t wakeupCause)
   {
     Serial.println("WiFi not connected");
   }
+}
+
+// liefert true, wenn der taster ab jetzt noch PORTAL_BUTTON_HOLD_ms lang gedrueckt bleibt. ist er nicht gedrueckt 
+// oder wird er losgelassen, kehrt die funktion sofort zurueck 
+bool buttonHeld(void)
+{
+  unsigned long start = millis();
+
+  pinMode(WAKEUP_PIN, INPUT);
+  while ((millis() - start) < PORTAL_BUTTON_HOLD_ms)
+  {
+    if (digitalRead(WAKEUP_PIN) == LOW) return false; 
+    delay(10);
+  }
+  return true; 
 }
 
 // laeuft nach reset / power on und nach jedem aufwachen aus dem deep sleep 
@@ -164,7 +180,11 @@ void setup(){
   setenv("TZ", timeZone, 1);
   tzset();
 
-  connectNetwork(esp_sleep_get_wakeup_cause());
+  // taster beim reset gedrueckt halten = portal oeffnen. nach dem deep sleep nicht, da ist es ein normaler tastendruck 
+  esp_sleep_wakeup_cause_t wakeupCause = esp_sleep_get_wakeup_cause();
+  bool forcePortal = (wakeupCause == ESP_SLEEP_WAKEUP_UNDEFINED) && buttonHeld();
+
+  connectNetwork(wakeupCause, forcePortal);
 
   yield();
 
@@ -196,7 +216,7 @@ void loop(){
 
     // ab hier geht es nur beim light sleep weiter, nach einem deep sleep startet das board neu in setup() 
     esp_sleep_wakeup_cause_t wakeupCause = handleSleepMode(sent);
-    connectNetwork(wakeupCause);
+    connectNetwork(wakeupCause, false);
 }
 
 

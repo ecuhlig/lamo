@@ -39,15 +39,24 @@ void updateSetting(const char *key, char *buffer, size_t size, const char *newVa
   Serial.printf("Setting %s saved\n", key);
 }
 
+// wird beim speichern im portal aufgerufen. wurden nur mqtt daten geaendert (wifi felder leer), bliebe das portal sonst 
+// bis zum timeout offen. ohne gespeichertes wifi bleibt es offen, da dann noch zugangsdaten fehlen 
+void closePortalIfWifiUnchanged(void)
+{
+  if (wm.server->arg("s") == "" && wm.server->arg("p") == "" && wm.getWiFiIsSaved()) wm.stopConfigPortal();
+}
+
 // *************************************************************************************************************
 // 
 // konfiguration laden und mit wifi verbinden 
 // 
-// das konfigurationsportal startet nur nach einem reset / power on, oder wenn noch gar kein wifi gespeichert ist. 
+// forcePortal = true (taster beim reset gehalten): das portal startet sofort, auch wenn das wifi erreichbar ist. 
+// sonst startet es nur ohne wifi verbindung, und zwar nach einem reset / power on oder wenn noch gar kein wifi 
+// gespeichert ist. 
 // beim aufwachen aus dem deep sleep wuerde es bei einem ausfall des routers nur die batterie leeren. 
 // 
 // *************************************************************************************************************
-bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause)
+bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause, bool forcePortal)
 {
     /* ---------   defaults -------- */    
     strcpy(deviceName,"ESP32-Wifi-Switch");
@@ -101,16 +110,26 @@ bool setUpWifiData(esp_sleep_wakeup_cause_t wakeupCause)
     // des wifi (light sleep) das gespeicherte netz nicht gefunden 
     WiFi.persistent(true);
 
+    wm.setSaveParamsCallback(closePortalIfWifiUnchanged);
+
+    WifiConnected = false; 
+    if (forcePortal)
+    {
+        Serial.println("Button held during reset, starting config portal");
+        WiFi.mode(WIFI_STA);
+        WifiConnected = wm.startConfigPortal(ACCESS_POINT_SSID, ACCESS_POINT_PASS);
+    }
+
     // erst nur mit den gespeicherten zugangsdaten verbinden, ohne portal 
     wm.setEnableConfigPortal(false);
-    WifiConnected = wm.autoConnect(ACCESS_POINT_SSID, ACCESS_POINT_PASS);
+    if (!WifiConnected) WifiConnected = wm.autoConnect(ACCESS_POINT_SSID, ACCESS_POINT_PASS);
 
     if (!WifiConnected)
     {
         bool coldBoot = (wakeupCause == ESP_SLEEP_WAKEUP_UNDEFINED);
         bool isRetry  = (wakeupCause == ESP_SLEEP_WAKEUP_TIMER);
 
-        if (coldBoot || (!isRetry && !wm.getWiFiIsSaved()))
+        if (!forcePortal && (coldBoot || (!isRetry && !wm.getWiFiIsSaved())))
         {
             Serial.println("WiFi not connected, starting config portal");
             WifiConnected = wm.startConfigPortal(ACCESS_POINT_SSID, ACCESS_POINT_PASS);
