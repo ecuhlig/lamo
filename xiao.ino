@@ -19,15 +19,12 @@
 #include <WiFiManager.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
-#include <TimeLib.h>
 #include "credentials.h"
-#include <NTPClient.h>
-#include <WiFiUdp.h>
 #include "MqttWifi.h"
 #include "xiao.h"
 #include <Preferences.h>
 
-char* SW_VERSION = "2027-01-01_V02";
+char* SW_VERSION = "2027-01-01_V03";
 #define uS_TO_S_FACTOR 1000000ULL  /* Conversion factor for micro seconds to seconds */
 #define TIME_TO_SLEEP  60          /* pause bis zur wiederholung einer nicht verschickten meldung (in sekunden) */
 #define BUTTON_PIN_BITMASK (1ULL << WAKEUP_PIN) // WAKEUP_PIN bitmask for ext1, GPIO 0
@@ -46,23 +43,6 @@ const char* wakeUpReasonStr;              // wird als "WakeUp" verschickt
 #include "driver/gpio.h"
 
 
-
-// **************************** ntp  ***************************
-
-const char* ntpServer = "192.168.2.1" ; // "pool.ntp.org";
-// zeitzone deutschland: sommerzeit vom letzten sonntag im maerz bis zum letzten sonntag im oktober
-const char* timeZone = "CET-1CEST,M3.5.0,M10.5.0/3";
-
-// NTPClient statt configTzTime: der sntp dienst wartet beim start bis zu 5 s, so lange soll das board nicht wach sein
-WiFiUDP ntpUDP;
-NTPClient timeClient(ntpUDP, ntpServer);
-
-typedef struct {
-  String dateStr;
-  String timeStr;
-  String timeStamp;
-} myNTPStruct ;
-myNTPStruct myNTPDataRecord; 
 
 // **************************** MQTT Callbacks ***************************
 // empfangene nachrichten. zur zeit ohne funktion, da kein topic abonniert wird 
@@ -177,9 +157,6 @@ void setup(){
   ++bootCount;
   Serial.println("Boot number: " + String(bootCount));
   
-  setenv("TZ", timeZone, 1);
-  tzset();
-
   // taster beim reset gedrueckt halten = portal oeffnen. nach dem deep sleep nicht, da ist es ein normaler tastendruck 
   esp_sleep_wakeup_cause_t wakeupCause = esp_sleep_get_wakeup_cause();
   bool forcePortal = (wakeupCause == ESP_SLEEP_WAKEUP_UNDEFINED) && buttonHeld();
@@ -234,10 +211,8 @@ bool SendStatusData()
 
     String StatusJsonString ="";
     StaticJsonDocument<256> doc;
-    getNtpTime(&myNTPDataRecord);
     doc.clear();
     doc["cli"] = ClientId.c_str();
-    doc["timestamp"] = myNTPDataRecord.timeStamp;
     doc["vers"]   = SW_VERSION;
     doc["Uptime"] = millis();
     doc["MqttRecon"] = MqttReconnectCounter;
@@ -259,43 +234,6 @@ bool SendStatusData()
   return sent;
 }
 
-// holt die zeit vom ntp server. ohne antwort bleiben datum und uhrzeit leer 
-void getNtpTime(myNTPStruct* ntpDataRecord)
-{
-  time_t rawTime; 
-  struct tm ti; 
-  char dateStr[11];
-  char timeStr[11];
-
-  ntpDataRecord->dateStr = "";
-  ntpDataRecord->timeStr = "";
-  ntpDataRecord->timeStamp = "";
-
-  if (!WifiConnected) return; 
-
-  // ein udp paket kann verloren gehen, darum ein zweiter versuch. jeder versuch wartet max. 1 s 
-  Serial.println("Getting NTP timestamp");
-  if (!timeClient.update()) timeClient.update();
-  if (!timeClient.isTimeSet())
-  {
-    Serial.println("No NTP time available, using empty timestamp");
-    return; 
-  }
-
-  rawTime = timeClient.getEpochTime();
-  localtime_r(&rawTime, &ti);           // in lokale zeit umwandeln
-
-  // datum: YYYY-MM-DD ausgeben, Zeit: HH:MM:SS
-  strftime(dateStr, sizeof(dateStr), "%Y-%m-%d", &ti);
-  strftime(timeStr, sizeof(timeStr), "%H:%M:%S", &ti);
-
-  ntpDataRecord->dateStr = dateStr;
-  ntpDataRecord->timeStr = timeStr;
-  ntpDataRecord->timeStamp = String(dateStr) + " " + timeStr + ".0";
-  Serial.printf("timeStamp: %s\n", ntpDataRecord->timeStamp.c_str());
-}
-
-
 // trennt mqtt und wifi und legt das board schlafen 
 // sent = false: das board wacht nach TIME_TO_SLEEP von selbst auf und versucht es noch einmal 
 // liefert beim light sleep den grund des aufwachens, beim deep sleep kehrt die funktion nicht zurueck 
@@ -315,7 +253,6 @@ esp_sleep_wakeup_cause_t handleSleepMode(bool sent)
     }
     MQTTclient.disconnect();          
   }
-  timeClient.end();        // udp socket schliessen, wird bei der naechsten abfrage neu geoeffnet 
   WiFi.disconnect(true);   // 
   WiFi.mode(WIFI_OFF);     // 
   WifiConnected = false; 

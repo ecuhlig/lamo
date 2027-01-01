@@ -13,7 +13,7 @@ Firmware for a battery-powered push button based on a Seeed Studio XIAO ESP32-C6
 
 1. The button pulls GPIO 0 HIGH and wakes the board.
 2. The board connects to the saved WiFi and to the MQTT broker.
-3. It gets the time from the NTP server and publishes one status message.
+3. It publishes one status message.
 4. It switches WiFi off and sleeps until the next press.
 
 A power-on or reset also sends one message. The backend tells the two apart by the `WakeUp` field, see [MQTT message](#mqtt-message).
@@ -24,11 +24,10 @@ A power-on or reset also sends one message. The backend tells the two apart by t
 |---|---|
 | WiFi | 2 attempts of up to 10 s each |
 | MQTT | 3 attempts; only 1 if the broker refuses the login |
-| NTP | 2 requests of about 1 s each; without an answer the message is sent with an empty timestamp |
 
 If the message cannot be sent, the board sleeps for 60 s, wakes up by timer and tries again. After 5 retries, which takes about 5 to 7 minutes, it gives up and sleeps until the next press. The timer is only active while a message is waiting.
 
-- A retried message keeps its original `WakeUp` value, but its timestamp is the time of sending, not of the press.
+- A retried message keeps its original `WakeUp` value. The message contains no time, so the backend cannot see that it is late.
 - Several presses during an outage result in one message. Each new press restarts the 5 retries.
 
 ### Sleep modes
@@ -77,8 +76,6 @@ Install the **esp32** board package by Espressif in the Arduino IDE and select t
 | WiFiManager (tzapu) | 2.0.17 |
 | PubSubClient | 2.8 |
 | ArduinoJson | 7.4.3 |
-| NTPClient | 3.2.1 |
-| Time | 1.6.1 |
 
 ### 2. Create credentials.h
 
@@ -91,7 +88,7 @@ Install the **esp32** board package by Espressif in the Arduino IDE and select t
 3. Connect to it and open <http://192.168.4.1> if the page does not appear by itself.
 4. Enter the WiFi and MQTT data and save.
 
-The portal closes after 50 s without activity. Press reset to open it again.
+The portal closes after 120 s without activity. Press reset to open it again.
 
 | Portal field | Meaning |
 |---|---|
@@ -109,7 +106,7 @@ To open the portal at any time:
 2. Press reset briefly and keep holding the button for about 2 more seconds.
 3. Release the button. The access point `Wifi-Switch-Setup` appears.
 
-To change only MQTT settings, leave the WiFi name and password empty: the portal saves, closes and the board connects to the saved WiFi. Without any input the portal closes after 50 s and the old settings stay.
+To change only MQTT settings, leave the WiFi name and password empty: the portal saves, closes and the board connects to the saved WiFi. Without any input the portal closes after 120 s and the old settings stay.
 
 The portal also opens by itself if the saved WiFi cannot be reached, but only after a power-on or reset, or after a button press if no WiFi has been saved yet.
 
@@ -120,13 +117,11 @@ The portal also opens by itself if the saved WiFi cannot be reached, but only af
 | `USE_DEEP_SLEEP` | `xiao.ino` | `YES` | sleep mode |
 | `TIME_TO_SLEEP` | `xiao.ino` | 60 | seconds until an unsent message is retried |
 | `MAX_SEND_RETRIES` | `xiao.ino` | 5 | retries before giving up |
-| `ntpServer` | `xiao.ino` | local server | time server |
-| `timeZone` | `xiao.ino` | Germany | time zone with daylight saving rule |
 | `WAKEUP_PIN` | `xiao.h` | GPIO 0 | button pin; light sleep uses a fixed GPIO 0 in `setup()`, change both |
 | `PORTAL_BUTTON_HOLD_ms` | `xiao.h` | 1000 | how long the button must stay pressed after a reset to open the portal |
 | `WIFI_CONNECT_TIMEOUT_s` | `MqttWifi.h` | 10 | longest wait per WiFi attempt |
 | `WIFI_CONNECT_RETRIES` | `MqttWifi.h` | 2 | WiFi attempts per wakeup |
-| `WIFI_PORTAL_TIMEOUT_s` | `MqttWifi.h` | 50 | how long the setup portal stays open |
+| `WIFI_PORTAL_TIMEOUT_s` | `MqttWifi.h` | 120 | how long the setup portal stays open |
 | `MQTT_MAX_CONNECTION_ATTEMPTS` | `MqttWifi.h` | 3 | MQTT attempts per wakeup |
 | `MQTT_RETRY_DELAY_ms` | `MqttWifi.h` | 500 | pause between MQTT attempts |
 | `MQTT_SOCKET_TIMEOUT_s` | `MqttWifi.h` | 3 | longest wait for a broker reply |
@@ -137,13 +132,12 @@ The portal also opens by itself if the saved WiFi cannot be reached, but only af
 Topic: `<topic root>/telemetry`, QoS 0, **not retained**.
 
 ```json
-{"cli":"E123456","timestamp":"2026-12-31 14:30:00.0","vers":"2027-01-01_V02","Uptime":2950,"MqttRecon":1,"Rssi":-66,"bootCount":12,"WakeUp":"EXT1"}
+{"cli":"E123456","vers":"2027-01-01_V03","Uptime":2950,"MqttRecon":1,"Rssi":-66,"bootCount":12,"WakeUp":"EXT1"}
 ```
 
 | Field | Meaning |
 |---|---|
 | `cli` | device name |
-| `timestamp` | local time of sending, empty if the time server did not answer |
 | `vers` | firmware version |
 | `Uptime` | milliseconds since the last boot |
 | `MqttRecon` | MQTT connection attempts since this wakeup |
@@ -160,7 +154,6 @@ Topic: `<topic root>/telemetry`, QoS 0, **not retained**.
 Notes for the backend:
 
 - Only treat messages with `EXT1` or `GPIO` as a button press.
-- Add the time of arrival if `timestamp` is empty.
 - The backend must be connected when the message arrives; the broker does not keep it.
 
 Older firmware versions published retained messages. After updating, delete the old one once, otherwise the broker keeps delivering it:
@@ -180,7 +173,7 @@ power-on / reset / wakeup from deep sleep
       initMQTT()
       reconnectMQTTClient()
   loop()
-    SendStatusData()          get the time, publish the message
+    SendStatusData()          publish the message
     handleSleepMode()         WiFi off, set the retry timer if needed, sleep
                               deep sleep: ends here, next wakeup starts in setup()
     connectNetwork()          light sleep only, then loop() starts again
@@ -188,7 +181,7 @@ power-on / reset / wakeup from deep sleep
 
 | File | Content |
 |---|---|
-| `xiao.ino` | main program, message, time, sleep modes, retries |
+| `xiao.ino` | main program, message, sleep modes, retries |
 | `xiao.h` | button pin |
 | `MqttWifi.ino`, `MqttWifi.h` | settings, setup portal, WiFi and MQTT connection |
 | `credentials.h` | not in the repository, may be empty |
@@ -206,10 +199,9 @@ WiFi access data is stored by the ESP32 WiFi driver, all other settings in the f
 
 | Serial output or symptom | Cause |
 |---|---|
-| `WiFi not connected, starting config portal` | Saved WiFi not reachable or none saved; the portal is open for 50 s |
+| `WiFi not connected, starting config portal` | Saved WiFi not reachable or none saved; the portal is open for 120 s |
 | `Button held during reset, starting config portal` | Portal opened on request |
 | `MQTT connection failed, rc=...` | Broker unreachable or login refused. `rc=-2`: no network connection, `rc=-4`: no reply, `rc=5`: not authorised |
-| `No NTP time available, using empty timestamp` | Time server did not answer |
 | `Status not sent, retry 1 of 5 in 60 s` | Message waiting, next attempt by timer |
 | `Status not sent, giving up until the next wakeup` | All retries failed, this message is lost |
 | Board sends messages continuously | GPIO 0 stays HIGH: check the button and the pull-down resistor |
