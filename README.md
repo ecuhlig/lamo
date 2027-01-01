@@ -52,7 +52,19 @@ While GPIO 0 stays HIGH, the board wakes up again immediately and sends another 
 |---|---|
 | 0 | button, active HIGH |
 
-Connect the button between 3V3 and GPIO 0, with an external pull-down resistor (for example 10 kΩ) from GPIO 0 to GND. The firmware does not enable an internal one, and an open input can wake the board at random.
+![Circuit diagram: button, pull-down resistor and battery on the XIAO ESP32-C6](docs/schaltplan.svg)
+
+| Part | Value | Connection |
+|---|---|---|
+| U1 | Seeed Studio XIAO ESP32-C6 | |
+| S1 | push button, normally open | between 3V3 and D0 (GPIO 0) |
+| R1 | 10 kΩ | pull-down from D0 to GND |
+| C1 | 100 nF, optional | from D0 to GND, suppresses interference on long button wires |
+| BT1 | rechargeable 3.7 V Li-ion/LiPo battery, one cell, with protection circuit | solder pads on the back: BAT+ next to D5, BAT- next to D8 |
+
+**Battery:** check the polarity with a multimeter before soldering; the battery is charged through the USB-C port. Do not connect non-rechargeable batteries to the BAT pads, because the board would try to charge them.
+
+R1 is required. The firmware does not enable an internal pull-down, and an open input can wake the board at random.
 
 ## Installation
 
@@ -188,7 +200,7 @@ WiFi access data is stored by the ESP32 WiFi driver, all other settings in the f
 - With QoS 0 the broker does not confirm a message. It can be lost if the connection breaks at the moment of sending.
 - The MQTT connection does not use TLS.
 - The device does not subscribe to any topic. `MqttCallback()`, `ConfigTopic` and the `Switch_*` topics are prepared but have no function.
-- The battery voltage is not measured.
+- The battery voltage is not measured. The Seeed example uses A0 for this, which is the button pin here; use A1 or A2 instead.
 
 ## Troubleshooting
 
@@ -202,3 +214,7 @@ WiFi access data is stored by the ESP32 WiFi driver, all other settings in the f
 | `Status not sent, giving up until the next wakeup` | All retries failed, this message is lost |
 | Board sends messages continuously | GPIO 0 stays HIGH: check the button and the pull-down resistor |
 | Serial monitor disconnects | Normal while the board sleeps, if it is connected by USB |
+
+## Xiao 
+
+Webpage: https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/

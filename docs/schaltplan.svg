@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 700" width="1000" height="700" role="img">
+<title>Schaltplan WLAN-Taster mit XIAO ESP32-C6 und Akku</title>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#111}.h{font-size:17px;font-weight:bold}.t{font-size:15px}.p{font-size:14px}.s{font-size:13px;fill:#444}.w{fill:none;stroke:#111;stroke-width:2}.k{fill:none;stroke:#111;stroke-width:4}.n{fill:none;stroke:#777;stroke-width:1.5}.c{fill:#fff;stroke:#111;stroke-width:2}.b{fill:#f3f6fa;stroke:#111;stroke-width:2.5}</style>
+<rect width="1000" height="700" fill="#fff"/>
+<rect class="b" x="420" y="130" width="280" height="320" rx="10"/>
+<text class="h" x="560" y="285" text-anchor="middle">U1</text>
+<text class="t" x="560" y="308" text-anchor="middle">Seeed Studio</text>
+<text class="t" x="560" y="328" text-anchor="middle">XIAO ESP32-C6</text>
+<text class="s" x="560" y="350" text-anchor="middle">Ansicht von oben, USB-C oben</text>
+<text class="p" x="430" y="185" text-anchor="start">D0 / GPIO0</text>
+<text class="p" x="690" y="185" text-anchor="end">VBUS (5V)</text>
+<polyline class="w" points="420,180 400,180"/>
+<polyline class="w" points="700,180 720,180"/>
+<path class="n" d="M715 175l10 10m0 -10l-10 10"/>
+<text class="p" x="430" y="220" text-anchor="start">D1</text>
+<text class="p" x="690" y="220" text-anchor="end">GND</text>
+<polyline class="w" points="420,215 400,215"/>
+<path class="n" d="M395 210l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,215 720,215"/>
+<text class="p" x="430" y="255" text-anchor="start">D2</text>
+<text class="p" x="690" y="255" text-anchor="end">3V3</text>
+<polyline class="w" points="420,250 400,250"/>
+<path class="n" d="M395 245l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,250 720,250"/>
+<text class="p" x="430" y="290" text-anchor="start">D3</text>
+<text class="p" x="690" y="290" text-anchor="end">D10</text>
+<polyline class="w" points="420,285 400,285"/>
+<path class="n" d="M395 280l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,285 720,285"/>
+<path class="n" d="M715 280l10 10m0 -10l-10 10"/>
+<text class="p" x="430" y="325" text-anchor="start">D4</text>
+<text class="p" x="690" y="325" text-anchor="end">D9</text>
+<polyline class="w" points="420,320 400,320"/>
+<path class="n" d="M395 315l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,320 720,320"/>
+<path class="n" d="M715 315l10 10m0 -10l-10 10"/>
+<text class="p" x="430" y="360" text-anchor="start">D5</text>
+<text class="p" x="690" y="360" text-anchor="end">D8</text>
+<polyline class="w" points="420,355 400,355"/>
+<path class="n" d="M395 350l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,355 720,355"/>
+<path class="n" d="M715 350l10 10m0 -10l-10 10"/>
+<text class="p" x="430" y="395" text-anchor="start">D6</text>
+<text class="p" x="690" y="395" text-anchor="end">D7</text>
+<polyline class="w" points="420,390 400,390"/>
+<path class="n" d="M395 385l10 10m0 -10l-10 10"/>
+<polyline class="w" points="700,390 720,390"/>
+<path class="n" d="M715 385l10 10m0 -10l-10 10"/>
+<polyline class="w" points="720,250 800,250 800,70 220,70 220,103"/>
+<text class="s" x="510" y="60" text-anchor="middle">3V3</text>
+<circle class="c" cx="220" cy="108" r="5"/><circle class="c" cx="220" cy="148" r="5"/><path class="w" d="M206 104V152M206 128H188M188 118V138"/>
+<text class="h" x="172" y="124" text-anchor="end">S1</text>
+<text class="t" x="172" y="143" text-anchor="end">Taster (Schließer)</text>
+<polyline class="w" points="220,153 220,230"/>
+<polyline class="w" points="220,180 400,180"/>
+<circle cx="220" cy="180" r="4.5"/>
+<circle cx="290" cy="180" r="4.5"/>
+<rect class="c" x="208" y="230" width="24" height="64"/>
+<polyline class="w" points="220,294 220,350"/>
+<path class="w" d="M204 350H236"/>
+<path class="w" d="M210 357H230"/>
+<path class="w" d="M216 364H224"/>
+<text class="s" x="220" y="384" text-anchor="middle">GND</text>
+<text class="h" x="195" y="258" text-anchor="end">R1</text>
+<text class="t" x="195" y="277" text-anchor="end">10 kΩ</text>
+<polyline class="w" points="290,180 290,256"/>
+<path class="k" d="M270 256H310M270 268H310"/>
+<polyline class="w" points="290,268 290,350"/>
+<path class="w" d="M274 350H306"/>
+<path class="w" d="M280 357H300"/>
+<path class="w" d="M286 364H294"/>
+<text class="s" x="290" y="384" text-anchor="middle">GND</text>
+<text class="h" x="318" y="262" text-anchor="start">C1</text>
+<text class="t" x="318" y="281" text-anchor="start">100 nF</text>
+<text class="s" x="318" y="298" text-anchor="start">optional</text>
+<polyline class="w" points="720,215 870,215 870,350"/>
+<path class="w" d="M854 350H886"/>
+<path class="w" d="M860 357H880"/>
+<path class="w" d="M866 364H874"/>
+<text class="s" x="870" y="384" text-anchor="middle">GND</text>
+<polyline class="w" points="520,450 520,550 561,550"/>
+<polyline class="w" points="573,550 620,550 620,450"/>
+<path class="w" d="M561 526V574"/><path class="k" d="M573 538V562"/>
+<text class="p" x="520" y="442" text-anchor="middle">BAT+</text>
+<text class="p" x="620" y="442" text-anchor="middle">BAT−</text>
+<text class="h" x="549" y="536" text-anchor="end">+</text>
+<text class="h" x="583" y="536" text-anchor="start">−</text>
+<text class="h" x="567" y="600" text-anchor="middle">BT1</text>
+<text class="t" x="567" y="620" text-anchor="middle">Li-Ion/LiPo-Akku 3,7 V, 1 Zelle, mit Schutzschaltung</text>
+<text class="s" x="650" y="484" text-anchor="start">Lötpads auf der Rückseite:</text>
+<text class="s" x="650" y="502" text-anchor="start">BAT+ bei D5, BAT− bei D8</text>
+<text class="s" x="40" y="660" text-anchor="start">×  = nicht angeschlossen.  Kreuzende Leitungen ohne Punkt sind nicht verbunden.</text>
+<text class="s" x="40" y="680" text-anchor="start">Laden über USB-C. Akku nie verpolt anschließen.</text>
+<text class="t" x="960" y="660" text-anchor="end">WLAN-Taster, passend zu xiao.ino</text>
+<text class="s" x="960" y="680" text-anchor="end">WAKEUP_PIN = GPIO 0, aktiv HIGH</text>
+</svg>
